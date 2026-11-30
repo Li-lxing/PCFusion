@@ -1,0 +1,51 @@
+# CausalFuse hyperparameters (documented defaults; train_pcfusion.py argparse mirrors these)
+mcgd:
+  n_samples: 800
+  alpha: 0.05
+  pca_dim: 8
+cig:
+  assoc_alpha: 0.5
+  gumbel_tau_start: 1.0
+  gumbel_tau_end: 0.1
+  anchor_bias: 2.0
+  gate_bias_post_tau: true   # role = softmax(logits/tau + b(e)); false = legacy softmax((logits+b)/tau)
+                             # (legacy collapses to all-anchor at tau=0.1 -> CIG == plain CSAF)
+ccdl:
+  ratio: 0.8
+  temperature: 0.1
+  sd_weight: 0.6
+  energy_ratio: 1.2          # rho of ReLU(rho - eta_f/eta_*): fused HF energy > rho x strongest source
+  energy_weight: 1.0         # weight of that hinge inside the CCDL term (replaces the cancelled pos_scale)
+  legacy_select: false       # true = pre-fix source selection on normalised embeddings (ablation only)
+train:
+  epoch: 120           # >= interv_start_epoch (80) so the intervention phase runs
+  freeze_epochs: 10
+  lr_gate: 1.0e-4
+  lr_backbone: 1.0e-5
+  lambda_interv: 0.02
+  lambda_sparse: 0.01
+  interv_margin: 0.02
+  do_p: 0.3
+  degrade_p: 0.2
+  contrast_ratio: 2.0  # stage-2 local-contrast match loss (drives SD/EN); 0 disables
+  sharp_ratio: 1.0     # stage-2 laplacian sharpness match loss (drives SF/AG/EI); 0 disables
+  global_ratio: 2.0    # whole-image std hinge (SD's own definition); added after R2 trial
+  global_scale: 1.2    # hinge target = 1.2 * max(source std): R3 showed parity stalls SD at ~39.6
+counterfactual:
+  k_per_mode: 5
+  n_repeats: 5   # statistical tests need N>=5 (review fix)
+# --- v3 innovation-side (defaults mirror train_pcfusion.py argparse) ---
+v3:
+  freq_decouple: true    # C1: default on; disable per-run via --freq_decouple 0
+  use_hof: true          # HOF: high-order fusion operator (SHIP CVPR24) at all 4 levels
+  use_cec: true          # CEC texture branch: output-side evidence injection (drives SF/AG/EI)
+  use_phys: true         # innovation base C: 4-ch analytic physical SCM prior replaces DINO/CLIP
+  prior_dim: 4           # CSAF label_nc when use_phys (768 with DINO semantics)
+  hf_consistent: false   # C1 rollback if Nabf > 0.035 (--hf_consistent 1)
+  scale_preserve: 1.0    # C3; drop to 0.5 if training unstable
+  save_start: 60         # P0-1 forced periodic saves
+  save_every: 10
+  val_every: 10          # P0-2 metric-based model selection
+  val_start: 80          # bestval tracked only from here (post-intervention selection)
+  val_n: 20
+  score_targets: {ssim: 0.71, sf: 13.7, sd: 45.5, vif: 1.12}
